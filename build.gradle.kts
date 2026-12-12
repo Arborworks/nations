@@ -15,7 +15,11 @@ sourceSets {
 }
 
 // Substituted by the included arbor build (settings.gradle.kts).
-dependencies { compileOnly("dev.danielstephenson.arbor:api") }
+dependencies {
+    compileOnly("dev.danielstephenson.arbor:api")
+    // The core uses only arbor's plain records (ChunkPos), so the tests need the api jar too, still no server.
+    testImplementation("dev.danielstephenson.arbor:api")
+}
 
 tasks.withType<JavaCompile>().configureEach {
     options.release.set(21)
@@ -23,7 +27,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
 }
 
-// The tests exercise only the pure core (no arbor classes), so the main output alone is their classpath.
+// The tests exercise only the pure core (plus arbor's plain value records), no server.
 val unitTest by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Runs the plain-Java unit tests of the pure core."
