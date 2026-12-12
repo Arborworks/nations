@@ -26,4 +26,9 @@ jobs:
           git -C "$RUNNER_TEMP/mc-arbor" checkout -q --detach FETCH_HEAD
           echo "mc-arbor at $(git -C "$RUNNER_TEMP/mc-arbor" log -1 --format='%h %s')"
       - name: check.sh (build against arbor, real 26.3 server with the bot)
-        run: ARBOR_REPO="$RUNNER_TEMP/mc-arbor" JAVA_HOME="${ARBOR_JDK:-/root/scratch/jdk25/jdk-25.0.5.1+2}" ./check.sh
+        # Between Arbor releases main reports a -SNAPSHOT version older than requires-arbor; the test copy of the
+        # jar is then told to accept it (ARBOR_TEST_REQUIRES). A released Arbor is used as is.
+        run: |
+          V="$(sed -nE 's/^ *version = "([^"]+)".*/\1/p' "$RUNNER_TEMP/mc-arbor/build.gradle.kts" | head -1)"
+          case "$V" in *-SNAPSHOT) export ARBOR_TEST_REQUIRES="$V"; echo "arbor $V: ARBOR_TEST_REQUIRES=$V";; esac
+          ARBOR_REPO="$RUNNER_TEMP/mc-arbor" JAVA_HOME="${ARBOR_JDK:-/root/scratch/jdk25/jdk-25.0.5.1+2}" ./check.sh
