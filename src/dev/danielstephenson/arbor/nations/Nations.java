@@ -3,12 +3,17 @@ package dev.danielstephenson.arbor.nations;
 import dev.danielstephenson.arbor.api.ArborMod;
 import dev.danielstephenson.arbor.api.ArgType;
 import dev.danielstephenson.arbor.api.CommandBuilder;
+import dev.danielstephenson.arbor.api.ChunkPos;
 import dev.danielstephenson.arbor.api.CommandSender;
 import dev.danielstephenson.arbor.api.DataStore;
+import dev.danielstephenson.arbor.api.Location;
+import dev.danielstephenson.arbor.api.ModConfig;
 import dev.danielstephenson.arbor.api.ModContext;
 import dev.danielstephenson.arbor.api.ModLogger;
 import dev.danielstephenson.arbor.api.Player;
+import dev.danielstephenson.arbor.api.PlayerMove;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -25,6 +30,9 @@ public final class Nations implements ArborMod {
     private ModContext ctx;
     private DataStore store;
     private NationBook book;
+    private DataStore claimStore;
+    private DataStore powerStore;
+    private Land land;
 
     @Override
     public String id() {
@@ -43,7 +51,19 @@ public final class Nations implements ArborMod {
         book = new NationBook(stored, context.config().getInt("max-members", 50));
         book.problems().forEach(p -> log.warn("kept unreadable nation data untouched: " + p));
 
+        claimStore = context.data("claims");
+        powerStore = context.data("power");
+        ModConfig cfg = context.config();
+        land = new Land(book, readAll(claimStore), readAll(powerStore), cfg.getBoolean("limit-land", true),
+                cfg.getInt("power-initial", 5) * 10, cfg.getInt("power-max", 20) * 10, cfg.getInt("power-gain-tenths", 1),
+                cfg.getInt("power-death-loss", 1) * 10);
+        land.problems().forEach(p -> log.warn("kept unreadable land data untouched: " + p));
+
         context.events().onPlayerJoin(p -> apply(book.seen(p.uuid(), p.name())));
+        context.events().onPlayerDeath(d -> apply(land.died(d.player().uuid())));
+        context.events().onPlayerMove(this::territory);
+        context.scheduler().runEvery(Math.max(1, cfg.getInt("power-gain-seconds", 60)) * 20L,
+                () -> apply(land.gained(ctx.server().players().stream().map(Player::uuid).toList())));
 
         context.commands().command("nations")
                 .literal("create", c -> c.argument("name", ArgType.WORD).executes(s -> player(s, (me, a) ->
@@ -63,11 +83,52 @@ public final class Nations implements ArborMod {
                         book.demote(me.uuid(), a.string("player")))))
                 .literal("transfer", c -> c.argument("player", ArgType.WORD).executes(s -> player(s, (me, a) ->
                         book.transfer(me.uuid(), a.string("player")))))
-                .literal("disband", c -> c.executes(s -> player(s, (me, a) -> book.disband(me.uuid()))))
+                .literal("disband", c -> c.executes(s -> player(s, (me, a) -> disband(me))))
+                .literal("claim", c -> c.executes(s -> player(s, (me, a) -> land.claim(me.uuid(), me.location().chunk()))))
+                .literal("unclaim", c -> c.executes(s -> player(s, (me, a) -> land.unclaim(me.uuid(), me.location().chunk()))))
+                .literal("unclaimall", c -> c.executes(s -> player(s, (me, a) -> land.unclaimAll(me.uuid()))))
+                .literal("map", c -> c.executes(s -> player(s, (me, a) ->
+                        land.map(me.uuid(), me.location().chunk(), 10, 5))))
+                .literal("power", c -> c.optionalArgument("nation", ArgType.WORD).executes(s -> player(s, (me, a) ->
+                        land.power(me.uuid(), a.has("nation") ? a.string("nation") : null))))
                 .literal("info", c -> info(c))
                 .literal("list", c -> c.executes(s -> reply(s, book.list())))
                 .register();
         log.info("loaded: /nations (" + book.size() + " nations on record, game " + context.gameVersion() + ")");
+    }
+
+    private static Map<String, String> readAll(DataStore from) {
+        Map<String, String> out = new HashMap<>();
+        for (String key : from.keys()) {
+            out.put(key, from.get(key, ""));
+        }
+        return out;
+    }
+
+    /** Disbanding takes the nation's land with it, in the same operation. */
+    private Outcome disband(Player me) {
+        Nation n = book.of(me.uuid()).orElse(null);
+        Outcome o = book.disband(me.uuid());
+        if (!o.ok() || n == null) {
+            return o;
+        }
+        Map<String, String> changes = new LinkedHashMap<>(o.changes());
+        changes.putAll(land.dropAll(n.id));
+        return new Outcome(true, o.message(), changes, o.notices());
+    }
+
+    /** The territory title: shown when the owner of the chunk under the player changes. */
+    private void territory(PlayerMove e) {
+        ChunkPos to = e.to().chunk();
+        ChunkPos from = e.from().map(Location::chunk).orElse(null);
+        if (to.equals(from)) {
+            return;
+        }
+        String[] title = land.territoryTitle(e.player().uuid(), from, to);
+        if (title != null) {
+            e.player().sendTitle(title[0], title[1]);
+            log.info("title to " + e.player().name() + ": " + title[0] + " / " + title[1]);
+        }
     }
 
     private void info(CommandBuilder c) {
@@ -94,14 +155,27 @@ public final class Nations implements ArborMod {
 
     /** Writes the changes in one atomic save, then delivers the notices. */
     private void apply(Outcome o) {
-        if (!o.changes().isEmpty()) {
-            store.setAll(o.changes());
-        }
+        save(store, o.changes(), NationBook.PREFIX);
+        save(claimStore, o.changes(), Land.CLAIM_PREFIX);
+        save(powerStore, o.changes(), Land.POWER_PREFIX);
         for (Outcome.Notice n : o.notices()) {
             ctx.server().player(n.to()).ifPresent(p -> {
                 p.sendMessage(n.message());
                 log.info("message to " + p.name() + ": " + n.message());
             });
+        }
+    }
+
+    /** Writes the changes whose key starts with {@code prefix} to {@code target} in one atomic save. */
+    private static void save(DataStore target, Map<String, String> changes, String prefix) {
+        Map<String, String> mine = new LinkedHashMap<>();
+        changes.forEach((k, v) -> {
+            if (k.startsWith(prefix)) {
+                mine.put(k, v);
+            }
+        });
+        if (!mine.isEmpty()) {
+            target.setAll(mine);
         }
     }
 

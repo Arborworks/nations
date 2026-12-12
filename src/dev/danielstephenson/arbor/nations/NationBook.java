@@ -60,6 +60,10 @@ public final class NationBook {
         return Optional.ofNullable(nationOf.get(player)).map(nations::get);
     }
 
+    public Optional<Nation> byId(UUID id) {
+        return Optional.ofNullable(nations.get(id));
+    }
+
     public Optional<Nation> named(String name) {
         return nations.values().stream().filter(n -> n.name.equalsIgnoreCase(name)).findFirst();
     }

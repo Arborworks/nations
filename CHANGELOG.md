@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- M2: land and power. `/nations claim | unclaim | unclaimall | map | power`; chunk claims per dimension in
+  `arbor-data/nations/claims.properties`; power per player in `power.properties` (+ over time online, - on death);
+  `limit-land` caps a nation's chunks at its power; a territory title when the chunk's owner changes; a text map.
+  Config: `limit-land`, `power-initial`, `power-max`, `power-gain-tenths`, `power-gain-seconds`, `power-death-loss`.
+  Disbanding a nation removes its claims in the same atomic save. No protection yet (M3).
+
 - M1: `/nations create | invite | join | leave | kick | promote | demote | transfer | disband | info | list`.
   Roles owner, officer, member; permission checks; names 3 to 20 letters, digits, `_`, `-`, unique ignoring case.
   Data in `arbor-data/nations/`, one record per nation keyed by its uuid, written with `DataStore.setAll`.
