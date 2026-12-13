@@ -96,6 +96,8 @@ wait_for 'loaded: /nations (0 nations on record, game 26.3)' 60
 wait_for 'Done (' 240
 join_bots ""
 
+says Bob 'Start or join' nations
+echo "proof: bare /nations lists the subcommands"
 says Alice 'Nation Camelot founded' nations create Camelot
 echo "proof: create"
 says Alice 'You are already in Camelot' nations create Other

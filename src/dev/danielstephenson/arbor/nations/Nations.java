@@ -93,9 +93,17 @@ public final class Nations implements ArborMod {
                         land.power(me.uuid(), a.has("nation") ? a.string("nation") : null))))
                 .literal("info", c -> info(c))
                 .literal("list", c -> c.executes(s -> reply(s, book.list())))
-                .register();
+                .literal("help", c -> c.executes(s -> say(s, HELP)))
+                // bare /nations: say what it can do instead of a parse error (executes also registers the tree)
+                .executes(s -> say(s, HELP));
         log.info("loaded: /nations (" + book.size() + " nations on record, game " + context.gameVersion() + ")");
     }
+
+    /** What /nations and /nations help print: every subcommand, grouped the way a new player meets them. */
+    static final String HELP = "Nations: /nations list | info [nation] | power [nation]\n"
+            + " Start or join: create <name> | join <nation> | leave\n"
+            + " Land: claim | unclaim | unclaimall | map\n"
+            + " Leaders: invite | kick | promote | demote | transfer <player> | disband";
 
     private static Map<String, String> readAll(DataStore from) {
         Map<String, String> out = new HashMap<>();
