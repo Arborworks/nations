@@ -29,6 +29,42 @@ One root, `/nations` (no `/mf` or `/f` aliases). A player is in at most one nati
 | `/nations map` | anyone | A text map of the 21 x 11 chunks around you, north up: `+` you, `#` your nation, letters other nations (named in the legend), `.` wilderness. |
 | `/nations power [nation]` | anyone | Your power, and your (or the named) nation's power and land. |
 
+### In the game
+
+A bare `/nations` lists the subcommands, grouped as Nations, Start or join, Land and Leaders:
+
+![The /nations reply: "Nations: /nations list | info [nation] | power [nation]", "Start or join: create <name> | join <nation> | leave", "Land: claim | unclaim | unclaimall | map", "Leaders: invite | kick | promote | demote | transfer <player> | disband"](docs/media/nations-help.png)
+
+`/nations create <name>` founds a nation and makes the player its owner:
+
+![/nations create Rivermark answered with "Nation Rivermark founded. You are its owner."](docs/media/nations-create.png)
+
+`/nations claim` takes the chunk the player stands in, and says how much of the nation's land allowance is used:
+
+![/nations claim answered with "Claimed chunk 0, 0 for Rivermark (1/5 chunks)."](docs/media/nations-claim.png)
+
+`/nations info` shows the members by role, and `/nations list` lists all nations:
+
+![/nations info: "Rivermark (1 member, owner ArborDev)" and "owner: ArborDev"](docs/media/nations-info.png)
+
+![/nations list: "Nations (1): Rivermark (1 member, owner ArborDev)"](docs/media/nations-list.png)
+
+`/nations power` shows the player's power and the nation's power and land (after four claims here, 4 of 5 chunks):
+
+![/nations power: "Your power: 5.2/20.0. Rivermark: power 5.2/20.0, land 4/5 chunks."](docs/media/nations-power.png)
+
+`/nations map` prints the text map of the chunks around the player (north up): `+` is the player's own chunk, `#` the nation's land and `.` wilderness. The chat box is opened here so that all lines show:
+
+![/nations map: "Map around chunk 0, 0 (north is up)" and a grid of dots with the player's chunk and three claimed chunks marked, and the legend "+ you # your nation . wilderness"](docs/media/nations-map.png)
+
+Walking from one chunk into another with a different owner shows a title, "Wilderness" for unclaimed land:
+
+![The title "Wilderness" with the subtitle "Unclaimed land"](docs/media/nations-title-wilderness.png)
+
+and the nation's name inside its land:
+
+![The title "Rivermark" with the subtitle "Your nation"](docs/media/nations-title-territory.png)
+
 **Land.** Another nation's chunk can not be claimed (taking land in war comes with relations, a later milestone).
 Claiming does not protect the land yet: that is milestone M3. When a player walks into a chunk with a different owner
 than the one they left, a title shows the nation (or "Wilderness"). Disbanding a nation frees its land.
