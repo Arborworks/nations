@@ -142,6 +142,18 @@ public final class Land {
         return new String[] {now.get().name, mine ? "Your nation" : "Territory of " + now.get().name};
     }
 
+    /** The boss bar text for a nation's land: its name, power and chunk count. */
+    public String barTitle(Nation n) {
+        return n.name + "  power " + tenths(nationPower(n)) + "/" + tenths(nationMaxPower(n)) + "  land " + claimCount(n.id)
+                + (limitLand ? "/" + landLimit(n) : "") + " chunks";
+    }
+
+    /** The boss bar fill for a nation's land: its power as a share of the most it can hold (0 to 1). */
+    public float barProgress(Nation n) {
+        int most = nationMaxPower(n);
+        return most <= 0 ? 0f : Math.min(1f, (float) nationPower(n) / most);
+    }
+
     public Outcome power(UUID viewer, String nationName) {
         Nation n = nationName == null ? book.of(viewer).orElse(null) : book.named(nationName).orElse(null);
         String mine = nationName == null ? "Your power: " + tenths(powerOf(viewer)) + "/" + tenths(max) + "." : "";

@@ -7,4 +7,4 @@
 2. **No dynamic choice.** `ArgType.choice` is a fixed set; `/nations join <nation>` and `info <nation>` would complete
    from the nations that exist (or the ones that invited you) if a command argument could take a supplier of words.
 3. **No hook for a player's name change or first join separately**: `onPlayerJoin` is enough to refresh stored names.
-4. **Messages are plain strings.** Clickable invites (`[Accept]`) and hover text need the rich-text builder planned for A9.
+4. **RESOLVED: clickable text exists.** Clickable invites (`[Accept]`) and hover text are available in the rich-text API; the mod still sends plain strings.

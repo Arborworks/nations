@@ -2,6 +2,7 @@ package dev.danielstephenson.arbor.nations;
 
 import dev.danielstephenson.arbor.api.ArborMod;
 import dev.danielstephenson.arbor.api.ArgType;
+import dev.danielstephenson.arbor.api.BossBar;
 import dev.danielstephenson.arbor.api.CommandBuilder;
 import dev.danielstephenson.arbor.api.ChunkPos;
 import dev.danielstephenson.arbor.api.CommandSender;
@@ -15,6 +16,7 @@ import dev.danielstephenson.arbor.api.PlayerMove;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
 
@@ -33,6 +35,9 @@ public final class Nations implements ArborMod {
     private DataStore claimStore;
     private DataStore powerStore;
     private Land land;
+    private boolean territoryBar;
+    /** The boss bar each player sees now (only while standing in a nation's land). */
+    private final Map<UUID, BossBar> bars = new HashMap<>();
 
     @Override
     public String id() {
@@ -57,13 +62,21 @@ public final class Nations implements ArborMod {
         land = new Land(book, readAll(claimStore), readAll(powerStore), cfg.getBoolean("limit-land", true),
                 cfg.getInt("power-initial", 5) * 10, cfg.getInt("power-max", 20) * 10, cfg.getInt("power-gain-tenths", 1),
                 cfg.getInt("power-death-loss", 1) * 10);
+        territoryBar = cfg.getBoolean("territory-bar", true);
         land.problems().forEach(p -> log.warn("kept unreadable land data untouched: " + p));
 
         context.events().onPlayerJoin(p -> apply(book.seen(p.uuid(), p.name())));
-        context.events().onPlayerDeath(d -> apply(land.died(d.player().uuid())));
+        context.events().onPlayerDeath(d -> {
+            apply(land.died(d.player().uuid()));
+            refreshBars();
+        });
         context.events().onPlayerMove(this::territory);
+        context.events().onPlayerLeave(p -> bars.remove(p.uuid()));
         context.scheduler().runEvery(Math.max(1, cfg.getInt("power-gain-seconds", 60)) * 20L,
-                () -> apply(land.gained(ctx.server().players().stream().map(Player::uuid).toList())));
+                () -> {
+                    apply(land.gained(ctx.server().players().stream().map(Player::uuid).toList()));
+                    refreshBars();
+                });
 
         context.commands().command("nations")
                 .literal("create", c -> c.argument("name", ArgType.WORD).executes(s -> player(s, (me, a) ->
@@ -135,10 +148,56 @@ public final class Nations implements ArborMod {
         if (to.equals(from)) {
             return;
         }
+        showBar(e.player(), to);
         String[] title = land.territoryTitle(e.player().uuid(), from, to);
         if (title != null) {
             e.player().sendTitle(title[0], title[1]);
             log.info("title to " + e.player().name() + ": " + title[0] + " / " + title[1]);
+        }
+    }
+
+    /** The territory boss bar: nation name, power and land, shown while the player stands in a nation's chunk. */
+    private void showBar(Player player, ChunkPos at) {
+        if (!territoryBar) {
+            return;
+        }
+        BossBar old = bars.remove(player.uuid());
+        Nation owner = land.ownerOf(at).orElse(null);
+        if (old != null && (owner == null || !old.id().equals(barId(owner)))) {
+            old.hide(player);
+        }
+        if (owner == null) {
+            return;
+        }
+        BossBar bar = ctx.server().bossBar(barId(owner));
+        paint(bar, owner);
+        bar.show(player);
+        bars.put(player.uuid(), bar);
+        log.info("bar to " + player.name() + ": " + bar.id());
+    }
+
+    private static String barId(Nation owner) {
+        return "nations:" + owner.id;
+    }
+
+    private void paint(BossBar bar, Nation owner) {
+        float fill = land.barProgress(owner);
+        bar.title(land.barTitle(owner)).progress(fill)
+                .color(fill < 0.25f ? BossBar.Color.RED : fill < 0.6f ? BossBar.Color.YELLOW : BossBar.Color.GREEN);
+    }
+
+    /** Power changes over time and with every death: repaint the bars that are showing. */
+    private void refreshBars() {
+        for (Map.Entry<UUID, BossBar> e : Map.copyOf(bars).entrySet()) {
+            BossBar bar = e.getValue();
+            Optional<Nation> owner = book.byId(UUID.fromString(bar.id().substring("nations:".length())));
+            if (owner.isPresent()) {
+                paint(bar, owner.get());
+            } else {
+                // The nation was disbanded while the player stood in its land.
+                ctx.server().player(e.getKey()).ifPresent(bar::hide);
+                bars.remove(e.getKey());
+            }
         }
     }
 
