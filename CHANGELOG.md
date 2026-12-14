@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-13)
+
+- First release. Requires Arbor 0.6.0.
+- Territory boss bar (`territory-bar`, on by default): in a nation's land, the nation's name, power and chunk count; hidden outside nation land. Nothing is stored for it.
 
 - M2: land and power. `/nations claim | unclaim | unclaimall | map | power`; chunk claims per dimension in
   `arbor-data/nations/claims.properties`; power per player in `power.properties` (+ over time online, - on death);

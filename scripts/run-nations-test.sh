@@ -204,6 +204,8 @@ mark; tpto Bob 40
 logged 'title to Bob: Wilderness / Unclaimed land'
 mark; tpto Bob 8
 logged 'title to Bob: Camelot / Territory of Camelot'
+logged 'bar to Bob: nations:'
+echo "proof: the territory boss bar is shown on entering a nation's land"
 echo "proof: the title on entering another nation's land"
 says Bob 'This chunk belongs to Camelot' nations claim
 says Bob 'belongs to Camelot, not Wessex' nations unclaim

@@ -76,6 +76,7 @@ takes their power with them.
 
 `config/nations.properties`: `max-members` (50), `limit-land` (true), `power-initial` (5), `power-max` (20),
 `power-gain-tenths` (1, per interval), `power-gain-seconds` (60), `power-death-loss` (1). These are whole numbers.
+`territory-bar` (true): while a player stands in a nation's land, a boss bar at the top of the screen shows the nation's name, power and chunk count (green, yellow or red by how full its power is) and goes away outside nation land. Set `territory-bar=false` to turn it off. Vanilla clients show it; nothing is written to the world or the data folder, so removing the mod leaves nothing behind.
 
 ## Data
 
