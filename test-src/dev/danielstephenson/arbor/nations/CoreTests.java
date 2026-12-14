@@ -69,6 +69,7 @@ public final class CoreTests {
         leaveKick();
         roles();
         disbandAndInfo();
+        confirmations();
         persistence();
         claims();
         power();
@@ -166,6 +167,23 @@ public final class CoreTests {
                 "new owner, old owner officer");
         refused(b.transfer(ALICE, "Bob"), "old owner cannot transfer again", "Only the owner");
         ok(run(b.leave(ALICE)), "the former owner can now leave");
+    }
+
+    static void confirmations() {
+        long[] now = {1_000};
+        Confirm c = new Confirm(() -> now[0]);
+        check(!c.take(ALICE, "disband"), "confirm without a request does nothing");
+        c.ask(ALICE, "disband");
+        check(!c.take(BOB, "disband"), "a request is per player");
+        check(!c.take(ALICE, "unclaimall"), "a request is per target");
+        check(c.take(ALICE, "disband"), "the asked player confirms");
+        check(!c.take(ALICE, "disband"), "a request is used once");
+        c.ask(ALICE, "disband");
+        now[0] += 29_999;
+        check(c.take(ALICE, "disband"), "still valid just before 30 seconds");
+        c.ask(ALICE, "disband");
+        now[0] += 30_000;
+        check(!c.take(ALICE, "disband"), "expired after 30 seconds");
     }
 
     static void disbandAndInfo() {

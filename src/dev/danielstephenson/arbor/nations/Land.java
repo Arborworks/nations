@@ -256,6 +256,11 @@ public final class Land {
         return new Outcome(true, "Unclaimed chunk " + chunk.x() + ", " + chunk.z() + ".", changes, List.of());
     }
 
+    /** How many chunks the nation holds. */
+    public long claimedBy(UUID nation) {
+        return claims.values().stream().filter(nation::equals).count();
+    }
+
     public Outcome unclaimAll(UUID actor) {
         Nation n = book.of(actor).orElse(null);
         if (n == null) {

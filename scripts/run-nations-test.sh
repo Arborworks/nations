@@ -6,7 +6,7 @@
 #   JAVA_HOME=<jdk 25> MC_SERVER_JAR=<official server.jar> ARBOR_REPO=<arbor checkout> \
 #     ARBOR_SERVER_DIR=<empty folder with the accepted eula.txt> scripts/run-nations-test.sh
 #
-# 1. create, name rules, invite/join, info, list, roles, kick, leave, disband (each reply read from the log).
+# 1. create, name rules, invite/join, info, list, roles, kick, leave, disband (asks first; each reply read from the log).
 # 2. Land: claim, claim refused (already claimed, another nation's, over the power limit), unclaim, the territory title on
 #    crossing, power lost on death and gained while online, the text map; claims and power kept after a restart; disband frees land.
 #    (Config: power-initial=1, so a two-member nation may hold 2 chunks; no power gain in run 1, a fast gain in run 2.)
@@ -131,7 +131,10 @@ wait_for 'message to Bob: You were kicked from Camelot' 20
 echo "proof: promote, demote, leave, kick"
 says Bob 'Nation Mercia founded' nations create Mercia
 says Alice 'Camelot (1 member, owner Alice); Mercia (1 member, owner Bob)' nations list
-says Bob 'Mercia was disbanded' nations disband
+says Bob 'Nothing to confirm' nations disband confirm
+says Bob 'Disband Mercia\?' nations disband
+says Alice 'Camelot (1 member, owner Alice); Mercia (1 member, owner Bob)' nations list
+says Bob 'Mercia was disbanded' nations disband confirm
 says Alice 'Camelot (1 member, owner Alice)' nations list
 echo "proof: a second nation, listed, disbanded"
 # leave Bob as an officer of Camelot with a pending invite for the restart check
@@ -173,6 +176,13 @@ says Alice 'Unclaimed chunk 1, 0' nations unclaim
 says Alice 'This chunk is not claimed' nations unclaim
 echo "proof: unclaim, and unclaiming wilderness is refused"
 tpto Alice 8; tpto Bob 8; sleep 2
+# unclaimall asks first: confirm without a request does nothing, the question changes nothing, confirm releases
+says Alice 'Nothing to confirm' nations unclaimall confirm
+says Alice 'Release all 1 chunk of land of Camelot' nations unclaimall
+says Alice 'already claimed by Camelot' nations claim
+says Alice 'Unclaimed all 1 chunk of Camelot' nations unclaimall confirm
+says Alice 'Claimed chunk 0, 0 for Camelot' nations claim
+echo "proof: unclaimall asked first, changed nothing until confirm, then released the land (claimed again for the checks below)"
 bots_leave
 stop_server
 grep -E 'nations|arbor' console.log | grep -v hooked | head -40 || true
@@ -213,12 +223,14 @@ echo "proof: another nation's land can not be claimed or unclaimed"
 tpto Bob 24; sleep 1
 says Bob 'Map around chunk 1, 0.*a = Camelot' nations map
 echo "proof: the map names another nation's land"
-says Bob 'Wessex was disbanded' nations disband
+says Bob 'Disband Wessex\?' nations disband
+says Bob 'Wessex was disbanded' nations disband confirm
 sleep 12
 says Alice 'Your power: [2-9]\.' nations power
 echo "proof: power is gained while online"
 says Alice 'already in Camelot' nations create Mercia
-says Alice 'Camelot was disbanded' nations disband
+says Alice 'Disband Camelot\?' nations disband
+says Alice 'Camelot was disbanded' nations disband confirm
 says Alice 'Nation Mercia founded' nations create Mercia
 bots_leave
 stop_server
