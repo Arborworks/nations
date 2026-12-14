@@ -235,7 +235,10 @@ public final class Land {
             return Outcome.fail("Only the owner can unclaim all land.");
         }
         Map<String, String> changes = dropAll(n.id);
-        return new Outcome(true, "Unclaimed all " + changes.size() + " chunks of " + n.name + ".", changes, List.of());
+        if (changes.isEmpty()) {
+            return Outcome.info(n.name + " has no claimed land. /nations claim claims the chunk you stand in.");
+        }
+        return new Outcome(true, "Unclaimed all " + changes.size() + (changes.size() == 1 ? " chunk" : " chunks") + " of " + n.name + ".", changes, List.of());
     }
 
     /** Removes every claim of a nation (used when it is disbanded); the returned changes remove the stored keys. */
