@@ -122,7 +122,10 @@ public final class Nations implements ArborMod {
         }
         Map<String, String> changes = new LinkedHashMap<>(o.changes());
         changes.putAll(land.dropAll(n.id));
-        return new Outcome(true, o.message(), changes, o.notices());
+        long freed = changes.keySet().stream().filter(k -> k.startsWith(Land.CLAIM_PREFIX)).count();
+        String message = freed == 0 ? o.message()
+                : o.message() + " Its " + freed + (freed == 1 ? " chunk" : " chunks") + " of land " + (freed == 1 ? "is" : "are") + " free to claim again.";
+        return new Outcome(true, message, changes, o.notices());
     }
 
     /** The territory title: shown when the owner of the chunk under the player changes. */
