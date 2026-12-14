@@ -22,6 +22,8 @@ import java.util.UUID;
  */
 public final class NationBook {
     public static final String PREFIX = "n.";
+    /** The refusal for every command that needs a nation: says how to get into one. */
+    static final String NOT_IN_NATION = "You are not in a nation. /nations create <name> founds one; /nations list shows the others.";
 
     private final int maxMembers;
     private final Map<UUID, Nation> nations = new LinkedHashMap<>();
@@ -58,6 +60,11 @@ public final class NationBook {
 
     public Optional<Nation> of(UUID player) {
         return Optional.ofNullable(nationOf.get(player)).map(nations::get);
+    }
+
+    /** The refusal for a nation name that matches none, with the way to see the real names. */
+    static String noNation(String name) {
+        return "There is no nation called " + name + ". /nations list shows them.";
     }
 
     public Optional<Nation> byId(UUID id) {
@@ -109,13 +116,13 @@ public final class NationBook {
         Nation n = new Nation(id, name);
         n.members.put(actor, new Nation.Member(Names.playerName(actorName), Role.OWNER));
         index(n);
-        return done("Nation " + name + " founded. You are its owner.", n, List.of());
+        return done("Nation " + name + " founded. You are its owner. /nations invite <player> adds members; /nations claim takes land.", n, List.of());
     }
 
     public Outcome invite(UUID actor, UUID target, String targetName) {
         Nation n = of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NOT_IN_NATION);
         }
         if (!n.members.get(actor).role.outranks(Role.MEMBER)) {
             return Outcome.fail("Only officers and the owner can invite.");
@@ -133,7 +140,7 @@ public final class NationBook {
             return Outcome.fail(n.name + " is full (" + maxMembers + " members).");
         }
         n.invites.put(target, Names.playerName(targetName));
-        return done("Invited " + targetName + " to " + n.name + ".", n, List.of(new Outcome.Notice(target,
+        return done("Invited " + targetName + " to " + n.name + ". They join with /nations join " + n.name + ".", n, List.of(new Outcome.Notice(target,
                 n.members.get(actor).name + " invited you to " + n.name + ". Join with /nations join " + n.name)));
     }
 
@@ -143,10 +150,10 @@ public final class NationBook {
         }
         Nation n = named(nationName).orElse(null);
         if (n == null) {
-            return Outcome.fail("There is no nation called " + nationName + ".");
+            return Outcome.fail(noNation(nationName));
         }
         if (!n.invited(actor)) {
-            return Outcome.fail("You were not invited to " + n.name + ".");
+            return Outcome.fail("You were not invited to " + n.name + ". An officer or the owner can /nations invite you.");
         }
         if (n.members.size() >= maxMembers) {
             return Outcome.fail(n.name + " is full (" + maxMembers + " members).");
@@ -161,20 +168,20 @@ public final class NationBook {
     public Outcome leave(UUID actor) {
         Nation n = of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NOT_IN_NATION);
         }
         if (n.members.get(actor).role == Role.OWNER) {
             return Outcome.fail("The owner cannot leave: /nations transfer <player> or /nations disband.");
         }
         String name = n.members.remove(actor).name;
         nationOf.remove(actor);
-        return done("You left " + n.name + ".", n, toMembers(n, actor, name + " left " + n.name + "."));
+        return done("You left " + n.name + ". Joining again needs a new invite.", n, toMembers(n, actor, name + " left " + n.name + "."));
     }
 
     public Outcome kick(UUID actor, String targetName) {
         Nation n = of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NOT_IN_NATION);
         }
         Role mine = n.members.get(actor).role;
         if (!mine.outranks(Role.MEMBER)) {
@@ -182,7 +189,7 @@ public final class NationBook {
         }
         UUID target = n.memberNamed(targetName).orElse(null);
         if (target == null) {
-            return Outcome.fail(targetName + " is not in " + n.name + ".");
+            return Outcome.fail(targetName + " is not in " + n.name + ". /nations info lists its members.");
         }
         if (target.equals(actor)) {
             return Outcome.fail("Use /nations leave to leave.");
@@ -208,14 +215,14 @@ public final class NationBook {
     private Outcome rank(UUID actor, String targetName, boolean up) {
         Nation n = of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NOT_IN_NATION);
         }
         if (n.members.get(actor).role != Role.OWNER) {
             return Outcome.fail("Only the owner can " + (up ? "promote" : "demote") + ".");
         }
         UUID target = n.memberNamed(targetName).orElse(null);
         if (target == null) {
-            return Outcome.fail(targetName + " is not in " + n.name + ".");
+            return Outcome.fail(targetName + " is not in " + n.name + ". /nations info lists its members.");
         }
         Nation.Member m = n.members.get(target);
         if (m.role == Role.OWNER) {
@@ -235,14 +242,14 @@ public final class NationBook {
     public Outcome transfer(UUID actor, String targetName) {
         Nation n = of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NOT_IN_NATION);
         }
         if (n.members.get(actor).role != Role.OWNER) {
             return Outcome.fail("Only the owner can hand over the nation.");
         }
         UUID target = n.memberNamed(targetName).orElse(null);
         if (target == null) {
-            return Outcome.fail(targetName + " is not in " + n.name + ".");
+            return Outcome.fail(targetName + " is not in " + n.name + ". /nations info lists its members.");
         }
         if (target.equals(actor)) {
             return Outcome.fail("You are the owner already.");
@@ -257,7 +264,7 @@ public final class NationBook {
     public Outcome disband(UUID actor) {
         Nation n = of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NOT_IN_NATION);
         }
         if (n.members.get(actor).role != Role.OWNER) {
             return Outcome.fail("Only the owner can disband the nation.");
@@ -287,7 +294,7 @@ public final class NationBook {
     public Outcome info(UUID viewer, String name) {
         Nation n = name == null ? of(viewer).orElse(null) : named(name).orElse(null);
         if (n == null) {
-            return Outcome.fail(name == null ? "You are not in a nation. /nations list shows them." : "There is no nation called " + name + ".");
+            return Outcome.fail(name == null ? NOT_IN_NATION : noNation(name));
         }
         StringBuilder out = new StringBuilder(n.name).append(" (").append(n.members.size()).append(n.members.size() == 1 ? " member" : " members")
                 .append(", owner ").append(n.ownerName()).append(")");

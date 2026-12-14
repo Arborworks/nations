@@ -122,7 +122,10 @@ public final class Nations implements ArborMod {
         }
         Map<String, String> changes = new LinkedHashMap<>(o.changes());
         changes.putAll(land.dropAll(n.id));
-        return new Outcome(true, o.message(), changes, o.notices());
+        long freed = changes.keySet().stream().filter(k -> k.startsWith(Land.CLAIM_PREFIX)).count();
+        String message = freed == 0 ? o.message()
+                : o.message() + " Its " + freed + (freed == 1 ? " chunk" : " chunks") + " of land " + (freed == 1 ? "is" : "are") + " free to claim again.";
+        return new Outcome(true, message, changes, o.notices());
     }
 
     /** The territory title: shown when the owner of the chunk under the player changes. */
@@ -150,7 +153,7 @@ public final class Nations implements ArborMod {
     private void player(CommandSender sender, BiFunction<Player, dev.danielstephenson.arbor.api.CommandArgs, Outcome> op) {
         Player me = sender.player().orElse(null);
         if (me == null) {
-            say(sender, "Only a player can do that.");
+            say(sender, "Only a player can do that: the console has no nation. /nations list, info and power <nation> work here.");
             return;
         }
         reply(sender, op.apply(me, sender.args()));
