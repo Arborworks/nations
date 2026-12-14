@@ -116,7 +116,7 @@ public final class NationBook {
         Nation n = new Nation(id, name);
         n.members.put(actor, new Nation.Member(Names.playerName(actorName), Role.OWNER));
         index(n);
-        return done("Nation " + name + " founded. You are its owner.", n, List.of());
+        return done("Nation " + name + " founded. You are its owner. /nations invite <player> adds members; /nations claim takes land.", n, List.of());
     }
 
     public Outcome invite(UUID actor, UUID target, String targetName) {
@@ -140,7 +140,7 @@ public final class NationBook {
             return Outcome.fail(n.name + " is full (" + maxMembers + " members).");
         }
         n.invites.put(target, Names.playerName(targetName));
-        return done("Invited " + targetName + " to " + n.name + ".", n, List.of(new Outcome.Notice(target,
+        return done("Invited " + targetName + " to " + n.name + ". They join with /nations join " + n.name + ".", n, List.of(new Outcome.Notice(target,
                 n.members.get(actor).name + " invited you to " + n.name + ". Join with /nations join " + n.name)));
     }
 
@@ -175,7 +175,7 @@ public final class NationBook {
         }
         String name = n.members.remove(actor).name;
         nationOf.remove(actor);
-        return done("You left " + n.name + ".", n, toMembers(n, actor, name + " left " + n.name + "."));
+        return done("You left " + n.name + ". Joining again needs a new invite.", n, toMembers(n, actor, name + " left " + n.name + "."));
     }
 
     public Outcome kick(UUID actor, String targetName) {
