@@ -146,8 +146,8 @@ public final class Land {
         Nation n = nationName == null ? book.of(viewer).orElse(null) : book.named(nationName).orElse(null);
         String mine = nationName == null ? "Your power: " + tenths(powerOf(viewer)) + "/" + tenths(max) + "." : "";
         if (n == null) {
-            return nationName == null ? Outcome.info(mine + " You are not in a nation.")
-                    : Outcome.fail("There is no nation called " + nationName + ".");
+            return nationName == null ? Outcome.info(mine + " " + NationBook.NOT_IN_NATION)
+                    : Outcome.fail(NationBook.noNation(nationName));
         }
         return Outcome.info((mine.isEmpty() ? "" : mine + " ") + n.name + ": power " + tenths(nationPower(n)) + "/"
                 + tenths(nationMaxPower(n)) + ", land " + claimCount(n.id) + (limitLand ? "/" + landLimit(n) : "") + " chunks.");
@@ -183,7 +183,7 @@ public final class Land {
     public Outcome claim(UUID actor, ChunkPos chunk) {
         Nation n = book.of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NationBook.NOT_IN_NATION);
         }
         if (!n.members().get(actor).role.outranks(Role.MEMBER)) {
             return Outcome.fail("Only officers and the owner can claim land.");
@@ -208,7 +208,7 @@ public final class Land {
     public Outcome unclaim(UUID actor, ChunkPos chunk) {
         Nation n = book.of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NationBook.NOT_IN_NATION);
         }
         if (!n.members().get(actor).role.outranks(Role.MEMBER)) {
             return Outcome.fail("Only officers and the owner can unclaim land.");
@@ -229,7 +229,7 @@ public final class Land {
     public Outcome unclaimAll(UUID actor) {
         Nation n = book.of(actor).orElse(null);
         if (n == null) {
-            return Outcome.fail("You are not in a nation.");
+            return Outcome.fail(NationBook.NOT_IN_NATION);
         }
         if (n.members().get(actor).role != Role.OWNER) {
             return Outcome.fail("Only the owner can unclaim all land.");
