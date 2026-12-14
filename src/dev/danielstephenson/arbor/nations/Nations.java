@@ -150,7 +150,7 @@ public final class Nations implements ArborMod {
     private void player(CommandSender sender, BiFunction<Player, dev.danielstephenson.arbor.api.CommandArgs, Outcome> op) {
         Player me = sender.player().orElse(null);
         if (me == null) {
-            say(sender, "Only a player can do that.");
+            say(sender, "Only a player can do that: the console has no nation. /nations list, info and power <nation> work here.");
             return;
         }
         reply(sender, op.apply(me, sender.args()));
