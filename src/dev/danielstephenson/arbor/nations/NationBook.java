@@ -3,11 +3,13 @@ package dev.danielstephenson.arbor.nations;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,8 +31,13 @@ public final class NationBook {
     private final Map<UUID, Nation> nations = new LinkedHashMap<>();
     private final Map<UUID, UUID> nationOf = new HashMap<>();
     private final List<String> problems = new ArrayList<>();
+    /** Nations that are on disk but could not be loaded: their land, name and members stay reserved until an admin repairs them. */
+    private final Set<UUID> unread = new HashSet<>();
+    private final Set<String> unreadNames = new HashSet<>();
+    private final Set<UUID> unreadMembers = new HashSet<>();
+    static final String UNREAD = "could not be read from the server's files. Ask a server admin: the server log says which one.";
 
-    /** Loads every {@code n.<uuid>} entry; unreadable ones are left alone (not in memory, not rewritten) and listed in {@link #problems}. */
+    /** Loads every {@code n.<uuid>} entry; unreadable ones are left alone (not in memory, not rewritten), reserved, and listed in {@link #problems}. */
     public NationBook(Map<String, String> stored, int maxMembers) {
         this.maxMembers = Math.max(2, maxMembers);
         for (Map.Entry<String, String> e : stored.entrySet()) {
@@ -46,8 +53,35 @@ public final class NationBook {
                 index(n);
             } catch (RuntimeException ex) {
                 problems.add(e.getKey() + ": " + ex.getMessage());
+                reserve(e.getKey().substring(PREFIX.length()), e.getValue());
             }
         }
+    }
+
+    /** Takes what can still be recognised in an unreadable record: its id, its name line and its member ids. */
+    private void reserve(String id, String text) {
+        uuid(id).ifPresent(unread::add);
+        for (String line : text.split("\n")) {
+            int eq = line.indexOf('=');
+            if (line.startsWith("name=")) {
+                unreadNames.add(line.substring(5).toLowerCase(Locale.ROOT));
+            } else if (line.startsWith("member.") && eq > 0) {
+                uuid(line.substring(7, eq)).ifPresent(unreadMembers::add);
+            }
+        }
+    }
+
+    private static Optional<UUID> uuid(String s) {
+        try {
+            return Optional.of(UUID.fromString(s));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Whether this nation is on disk but could not be loaded (its land is not free). */
+    boolean unread(UUID id) {
+        return unread.contains(id);
     }
 
     public List<String> problems() {
@@ -110,6 +144,12 @@ public final class NationBook {
         if (problem != null) {
             return Outcome.fail(problem);
         }
+        if (unreadMembers.contains(actor)) {
+            return Outcome.fail("You are in a nation that " + UNREAD);
+        }
+        if (unreadNames.contains(name.toLowerCase(Locale.ROOT))) {
+            return Outcome.fail("A nation called " + name + " already exists, but it " + UNREAD);
+        }
         if (nameTaken(name)) {
             return Outcome.fail("A nation called " + named(name).get().name + " already exists.");
         }
@@ -147,6 +187,9 @@ public final class NationBook {
     public Outcome join(UUID actor, String actorName, String nationName) {
         if (of(actor).isPresent()) {
             return Outcome.fail("You are already in " + of(actor).get().name + ". Leave it first.");
+        }
+        if (unreadMembers.contains(actor)) {
+            return Outcome.fail("You are in a nation that " + UNREAD);
         }
         Nation n = named(nationName).orElse(null);
         if (n == null) {

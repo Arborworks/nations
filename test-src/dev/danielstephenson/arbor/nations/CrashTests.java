@@ -341,7 +341,7 @@ public final class CrashTests {
             String twoOwners = "n." + dual + "=name=Dual\\nmember." + C + "=owner,Cara\\nmember." + UUID.nameUUIDFromBytes("x".getBytes()) + "=owner,Xan\\n";
             String future = "n." + newer + "=name=Newer\\nmember." + nia + "=owner,Nia\\ntreasury=12\\ncolor.hex=ff0000\\n";
             put(dir, "nations.properties", good + "\n" + truncated + "\n" + twoOwners + "\n" + future + "\n");
-            put(dir, "claims.properties", "c|minecraft\\:overworld|3|3=" + dual + "\nc|minecraft\\:overworld|4|4=" + newer + "\nfuture.key=1\n");
+            put(dir, "claims.properties", "c|minecraft\\:overworld|3|3=" + dual + "\nc|minecraft\\:overworld|4|4=" + newer + "\nc|minecraft\\:overworld|5|5=" + UUID.nameUUIDFromBytes("gone".getBytes()) + "\nc|minecraft\\:overworld|6|6=garbage\nfuture.key=1\n");
             NationsState st = open(dir, NEVER);
             check(st.book().named("Camelot").isPresent() && st.book().named("Newer").isPresent(), "good and newer-format nations load");
             check(st.problems().size() >= 2, "truncated and two-owner nations are reported: " + st.problems());
@@ -352,7 +352,13 @@ public final class CrashTests {
             check(stored.contains("name\\=Cut") && stored.contains("name\\=Dual"), "unreadable nations are still on disk after other saves");
             check(Files.readString(dir.resolve("claims.properties")).contains("future.key=1"), "unknown claim keys are kept");
             check(st.land().ownerOf(chunk(3, 3)).isEmpty(), "claims of an unloaded nation do not show");
-            check(st.run(() -> st.land().claim(A, chunk(3, 3))).ok(), "that chunk can be claimed by a loaded nation");
+            check(!st.run(() -> st.land().claim(A, chunk(3, 3))).ok(), "land of an unreadable nation cannot be claimed by another");
+            check(!st.run(() -> st.land().claim(A, chunk(6, 6))).ok(), "a chunk whose claim is unreadable cannot be claimed");
+            check(Files.readString(dir.resolve("claims.properties")).contains(dual.toString()), "the stored claim of the unreadable nation is still there");
+            check(st.run(() -> st.land().claim(A, chunk(5, 5))).ok(), "a chunk of a nation that is gone can be claimed");
+            check(!st.run(() -> st.book().create(C, "Cara", "Elsewhere", UUID.randomUUID())).ok(), "a member of an unreadable nation cannot found another");
+            check(!st.run(() -> st.book().create(UUID.randomUUID(), "Dan", "dual", UUID.randomUUID())).ok(), "the name of an unreadable nation stays taken");
+            check(st.run(() -> st.book().invite(A, C, "Cara")).ok() && !st.run(() -> st.book().join(C, "Cara", "Camelot")).ok(), "a member of an unreadable nation cannot join another");
         } finally {
             deleteTree(dir);
         }

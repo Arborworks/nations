@@ -4,6 +4,7 @@ import dev.danielstephenson.arbor.api.ChunkPos;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,12 +36,16 @@ public final class Land {
     private final int gain;
     private final int deathLoss;
     private final Map<ChunkPos, UUID> claims = new HashMap<>();
+    /** Chunks whose stored claim could not be loaded (its nation, or the claim itself, is unreadable): not free to claim. */
+    private final Set<ChunkPos> unread = new HashSet<>();
     private final Map<UUID, Integer> power = new HashMap<>();
     private final List<String> problems = new ArrayList<>();
 
     /**
      * All power values are in tenths. Entries that can not be read, or whose nation does not exist, are not loaded and not
-     * rewritten (they stay on disk untouched) and are listed in {@link #problems}.
+     * rewritten (they stay on disk untouched) and are listed in {@link #problems}. A chunk claimed by a nation that is on
+     * disk but unreadable cannot be claimed by another one (that would overwrite the stored claim); a claim of a nation
+     * that is gone (a disband cut short) is free.
      */
     public Land(NationBook book, Map<String, String> claimData, Map<String, String> powerData, boolean limitLand,
             int initialTenths, int maxTenths, int gainTenths, int deathLossTenths) {
@@ -56,7 +61,17 @@ public final class Land {
             }
             try {
                 ChunkPos pos = parseKey(e.getKey());
-                UUID nation = UUID.fromString(e.getValue());
+                UUID nation;
+                try {
+                    nation = UUID.fromString(e.getValue());
+                } catch (IllegalArgumentException ex) {
+                    unread.add(pos);
+                    throw ex;
+                }
+                if (book.unread(nation)) {
+                    unread.add(pos);
+                    throw new IllegalArgumentException("its nation " + nation + " could not be read; the chunk stays reserved");
+                }
                 if (book.byId(nation).isEmpty()) {
                     throw new IllegalArgumentException("no such nation " + nation);
                 }
@@ -204,6 +219,9 @@ public final class Land {
         if (held != null) {
             return Outcome.fail(held.id.equals(n.id) ? "This chunk is already claimed by " + n.name + "."
                     : "This chunk belongs to " + held.name + ".");
+        }
+        if (unread.contains(chunk)) {
+            return Outcome.fail("This chunk belongs to a nation that " + NationBook.UNREAD);
         }
         int have = claimCount(n.id);
         if (have >= landLimit(n)) {
