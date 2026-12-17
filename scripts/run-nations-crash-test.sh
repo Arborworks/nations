@@ -231,7 +231,7 @@ restart d5.log
 check_nations c4.log create:NatF:Fland claim:NatF:40:40 claim:NatF:41:40 unclaimall:NatF
 
 echo "== round E: after the restarts: the disbanded land is free, new land is saved, a clean stop keeps everything"
-join_bots e5 NatE NatG
+join_bots e5 NatE NatG    # the server log of this round is d5.log (the last restart); e5 only tags the bots' logs
 as NatE nations disband                      # Eland may or may not have survived the cut: either reply is fine
 wait_for "reply to NatE: " 20
 as NatG nations create Gland; wait_for "reply to NatG: Nation Gland founded" 20
@@ -239,7 +239,7 @@ claim NatG 30 30; wait_for "reply to NatG: Claimed chunk 30, 30 for Gland" 20   
 claim NatG 50 50; wait_for "reply to NatG: Claimed chunk 50, 50 for Gland" 20
 stop_server
 for p in "${BOT_PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null || true; done; BOT_PIDS=()
-check_nations e5.log create:NatG:Gland claim:NatG:30:30 claim:NatG:50:50
+check_nations d5.log create:NatG:Gland claim:NatG:30:30 claim:NatG:50:50
 check_nations a1.log create:NatA:Aland invite:NatA:NatB join:NatB:Aland
 check_nations c4.log create:NatF:Fland claim:NatF:40:40 claim:NatF:41:40 unclaimall:NatF
 for f in arbor-data/nations/*.tmp; do

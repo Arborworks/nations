@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-16)
 
 - Fixed: when the server could not save (a full disk), the change stayed in the running game and the next save could write it half done. Nothing is changed now, and the player is told so.
 - Fixed: lines a newer version wrote into a nation's record are kept when an older version saves it.
