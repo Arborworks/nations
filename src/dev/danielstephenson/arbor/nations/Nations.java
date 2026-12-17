@@ -84,10 +84,18 @@ public final class Nations implements ArborMod {
                         book().demote(me.uuid(), a.string("player")))))
                 .literal("transfer", c -> c.argument("player", ArgType.WORD).executes(s -> player(s, (me, a) ->
                         book().transfer(me.uuid(), a.string("player")))))
-                .literal("disband", c -> c.executes(s -> player(s, (me, a) -> state.disband(me.uuid()))))
+                .literal("disband", c -> c.optionalArgument("confirm", ArgType.WORD)
+                        .executes(s -> guarded(s, "disband", n -> "Disband " + n.name + "? Its " + n.members().size()
+                                + (n.members().size() == 1 ? " member is" : " members are") + " set free and its land is released. This cannot be undone.",
+                                false, state::disband)))
                 .literal("claim", c -> c.executes(s -> player(s, (me, a) -> land().claim(me.uuid(), me.location().chunk()))))
                 .literal("unclaim", c -> c.executes(s -> player(s, (me, a) -> land().unclaim(me.uuid(), me.location().chunk()))))
-                .literal("unclaimall", c -> c.executes(s -> player(s, (me, a) -> land().unclaimAll(me.uuid()))))
+                .literal("unclaimall", c -> c.optionalArgument("confirm", ArgType.WORD)
+                        .executes(s -> guarded(s, "unclaimall", n -> {
+                            long chunks = land().claimedBy(n.id);
+                            return "Release all " + chunks + (chunks == 1 ? " chunk" : " chunks") + " of land of " + n.name
+                                    + "? Anyone can claim it afterwards. This cannot be undone.";
+                        }, true, who -> state.run(() -> land().unclaimAll(who)))))
                 .literal("map", c -> c.executes(s -> player(s, (me, a) ->
                         land().map(me.uuid(), me.location().chunk(), 10, 5))))
                 .literal("power", c -> c.optionalArgument("nation", ArgType.WORD).executes(s -> player(s, (me, a) ->
@@ -104,7 +112,7 @@ public final class Nations implements ArborMod {
     static final String HELP = "Nations: /nations list | info [nation] | power [nation]\n"
             + " Start or join: create <name> | join <nation> | leave\n"
             + " Land: claim | unclaim | unclaimall | map\n"
-            + " Leaders: invite | kick | promote | demote | transfer <player> | disband";
+            + " Leaders: invite | kick | promote | demote | transfer <player> | disband (asks first)";
 
     private NationBook book() {
         return state.book();
@@ -179,6 +187,43 @@ public final class Nations implements ArborMod {
             UUID viewer = s.player().map(Player::uuid).orElse(new UUID(0, 0));
             reply(s, book().info(viewer, s.args().has("nation") ? s.args().string("nation") : null));
         });
+    }
+
+    private final Confirm confirm = new Confirm();
+
+    /**
+     * Destructive owner commands ask first: without {@code confirm} the player gets the question (and a clickable [Confirm]) and
+     * nothing changes; with it the request made in the last 30 seconds is taken and {@code act} runs. The question names the nation,
+     * its member count and (for land) its chunk count, and the answer only counts if all of them are still the same. A command that
+     * the book would refuse anyway (no nation, not the owner, no land to release) runs at once: nothing could change.
+     */
+    private void guarded(CommandSender sender, String sub, java.util.function.Function<Nation, String> question, boolean needsLand,
+            java.util.function.Function<UUID, Outcome> act) {
+        Player me = sender.player().orElse(null);
+        if (me == null) {
+            say(sender, "Only a player can do that: the console has no nation. /nations list, info and power <nation> work here.");
+            return;
+        }
+        Nation n = book().of(me.uuid()).orElse(null);
+        long chunks = n == null ? 0 : land().claimedBy(n.id);
+        if (n == null || n.members().get(me.uuid()).role != Role.OWNER || needsLand && chunks == 0) {
+            reply(sender, act.apply(me.uuid()));
+            return;
+        }
+        String snapshot = sub + "|" + n.id + "|" + n.members().size() + "|" + chunks;
+        String command = "nations " + sub + " confirm";
+        if (!(sender.args().has("confirm") && sender.args().string("confirm").equalsIgnoreCase("confirm"))) {
+            confirm.ask(me.uuid(), snapshot);
+            Confirm.prompt(me, question.apply(n), command);
+            log.info("reply to " + me.name() + ": " + question.apply(n) + " [Confirm] /" + command);
+            return;
+        }
+        if (!confirm.take(me.uuid(), snapshot)) {
+            say(sender, "Nothing to confirm: run /nations " + sub + " first (a request lasts " + Confirm.TTL_SECONDS
+                    + " seconds, and is void when the nation's members or land changed). Nothing was changed.");
+            return;
+        }
+        reply(sender, act.apply(me.uuid()));
     }
 
     /** Runs an operation for a player sender; the console has no nation. */

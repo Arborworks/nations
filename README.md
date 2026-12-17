@@ -20,12 +20,12 @@ One root, `/nations` (no `/mf` or `/f` aliases). A player is in at most one nati
 | `/nations kick <player>` | officer (members), owner (anyone) | Remove a member by name. |
 | `/nations promote <player>` / `demote <player>` | owner | Member to officer, officer to member. |
 | `/nations transfer <player>` | owner | Hand the nation over; the old owner becomes an officer. |
-| `/nations disband` | owner | Delete the nation; everyone is free. |
+| `/nations disband` | owner | Delete the nation; everyone is free. Asks first, with a clickable **[Confirm]** that runs `/nations disband confirm` (valid for 30 seconds). `confirm` without a request does nothing. |
 | `/nations info [nation]` | anyone | Members by role (yours by default). |
 | `/nations list` | anyone | All nations. |
 | `/nations claim` | officer, owner | Claim the chunk you stand in (per dimension). Refused if it is claimed (by you or another nation) or the nation has no power for more land. |
 | `/nations unclaim` | officer, owner | Release the chunk you stand in, if it is your nation's. |
-| `/nations unclaimall` | owner | Release all of the nation's land. |
+| `/nations unclaimall` | owner | Release all of the nation's land. Asks first, with a clickable **[Confirm]** that runs `/nations unclaimall confirm` (valid for 30 seconds). |
 | `/nations map` | anyone | A text map of the 21 x 11 chunks around you, north up: `+` you, `#` your nation, letters other nations (named in the legend), `.` wilderness. |
 | `/nations power [nation]` | anyone | Your power, and your (or the named) nation's power and land. |
 
@@ -33,7 +33,7 @@ One root, `/nations` (no `/mf` or `/f` aliases). A player is in at most one nati
 
 A bare `/nations` lists the subcommands, grouped as Nations, Start or join, Land and Leaders:
 
-![The /nations reply: "Nations: /nations list | info [nation] | power [nation]", "Start or join: create <name> | join <nation> | leave", "Land: claim | unclaim | unclaimall | map", "Leaders: invite | kick | promote | demote | transfer <player> | disband"](docs/media/nations-help.png)
+![The /nations reply: "Nations: /nations list | info [nation] | power [nation]", "Start or join: create <name> | join <nation> | leave", "Land: claim | unclaim | unclaimall (asks first) | map", "Leaders: invite | kick | promote | demote | transfer <player> | disband (asks first)"](docs/media/nations-help.png)
 
 `/nations create <name>` founds a nation and makes the player its owner:
 
@@ -67,7 +67,7 @@ and the nation's name inside its land:
 
 **Land.** Another nation's chunk can not be claimed (taking land in war comes with relations, a later milestone).
 Claiming does not protect the land yet: that is milestone M3. When a player walks into a chunk with a different owner
-than the one they left, a title shows the nation (or "Wilderness"). Disbanding a nation frees its land.
+than the one they left, a title shows the nation (or "Wilderness"). Disbanding a nation frees its land. Both `disband` and `unclaimall` are player-only commands (there is no console form), so they always ask a player first.
 
 **Power.** Every player has power (start 5, maximum 20): +0.1 each minute online, -1 on death, never below 0. A nation's
 power is the sum of its members' power. With `limit-land` on, a nation may hold as many chunks as its power in whole points;
