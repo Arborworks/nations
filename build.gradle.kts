@@ -35,7 +35,17 @@ val unitTest by tasks.registering(JavaExec::class) {
     classpath = sourceSets["test"].runtimeClasspath + sourceSets["main"].output
     mainClass.set("dev.danielstephenson.arbor.nations.CoreTests")
 }
-tasks.named("check") { dependsOn(unitTest) }
+// The crash tests drive arbor's real FileDataStore (reached by reflection) in a temp folder: needs the agent classes,
+// built by `./gradlew :agent:classes` in the arbor checkout (check.sh does it first).
+val arborRepoDir = providers.gradleProperty("arborRepo").orNull ?: System.getenv("ARBOR_REPO") ?: "../arbor"
+val crashTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Kills the mod at every store write of a scripted session and checks the data after a restart."
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].runtimeClasspath + sourceSets["main"].output + files("$arborRepoDir/agent/build/classes/java/main")
+    mainClass.set("dev.danielstephenson.arbor.nations.CrashTests")
+}
+tasks.named("check") { dependsOn(unitTest, crashTest) }
 
 tasks.jar {
     archiveFileName.set("nations.jar")

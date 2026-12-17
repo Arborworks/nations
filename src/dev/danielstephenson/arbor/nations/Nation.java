@@ -28,6 +28,8 @@ public final class Nation {
     final Map<UUID, Member> members = new LinkedHashMap<>();
     /** Invited player id to the name they had when invited. */
     final Map<UUID, String> invites = new LinkedHashMap<>();
+    /** Lines this version does not know (a newer version wrote them): kept and written back unchanged, never dropped. */
+    final java.util.List<String> unknown = new java.util.ArrayList<>();
 
     Nation(UUID id, String name) {
         this.id = id;
@@ -64,6 +66,7 @@ public final class Nation {
         StringBuilder out = new StringBuilder("name=").append(name).append('\n');
         members.forEach((id, m) -> out.append("member.").append(id).append('=').append(m.role.label()).append(',').append(m.name).append('\n'));
         invites.forEach((id, n) -> out.append("invite.").append(id).append('=').append(n).append('\n'));
+        unknown.forEach(line -> out.append(line).append('\n'));
         return out.toString();
     }
 
@@ -71,6 +74,7 @@ public final class Nation {
         String name = null;
         Map<UUID, Member> members = new LinkedHashMap<>();
         Map<UUID, String> invites = new LinkedHashMap<>();
+        java.util.List<String> unknown = new java.util.ArrayList<>();
         for (String line : text.split("\n")) {
             if (line.isBlank()) {
                 continue;
@@ -92,8 +96,9 @@ public final class Nation {
                         new Member(v.substring(comma + 1), Role.valueOf(v.substring(0, comma).toUpperCase(Locale.ROOT))));
             } else if (k.startsWith("invite.")) {
                 invites.put(UUID.fromString(k.substring(7)), v);
+            } else {
+                unknown.add(line);   // a newer version may add keys: keep them, write them back unchanged
             }
-            // unknown keys are ignored (a newer version may add some) and dropped on the next write
         }
         if (name == null || Names.problem(name) != null) {
             throw new IllegalArgumentException("missing or invalid name");
@@ -104,6 +109,7 @@ public final class Nation {
         Nation nation = new Nation(id, name);
         nation.members.putAll(members);
         nation.invites.putAll(invites);
+        nation.unknown.addAll(unknown);
         return nation;
     }
 }

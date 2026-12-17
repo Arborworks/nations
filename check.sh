@@ -19,8 +19,9 @@ export MC_SERVER_JAR="${MC_SERVER_JAR:-$DL/jar/server.jar}"
 
 step() { printf '\n== %s\n' "$*"; }
 
-step "unit tests of the pure core"
-./gradlew --console=plain -q -ParborRepo="$ARBOR_REPO" unitTest
+step "unit tests of the pure core and the kill-at-every-write tests"
+(cd "$ARBOR_REPO" && ./gradlew --console=plain -q :agent:classes)
+./gradlew --console=plain -q -ParborRepo="$ARBOR_REPO" unitTest crashTest
 
 step "build nations.jar (against $ARBOR_REPO) and the arbor agent"
 ./gradlew --console=plain -q -ParborRepo="$ARBOR_REPO" jar
