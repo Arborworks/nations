@@ -1,8 +1,12 @@
 package dev.danielstephenson.arbor.nations;
 
 import dev.danielstephenson.arbor.api.ChunkPos;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 
 /** Plain-Java tests of the pure core (no arbor classes, no server). Exit code 1 on any failure. */
@@ -74,10 +78,23 @@ public final class CoreTests {
         claims();
         power();
         landPersistence();
+        requiredArbor();
         System.out.println("core tests: " + passed + " passed, " + failures + " failed");
         if (failures > 0) {
             System.exit(1);
         }
+    }
+
+    /** {@link Confirm} uses Arbor's {@code Text}, new in 0.7.0: an older Arbor must refuse the jar, not fail at the question. */
+    static void requiredArbor() {
+        Properties p = new Properties();
+        try (InputStream in = CoreTests.class.getResourceAsStream("/arbor-mod.properties")) {
+            p.load(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        String[] v = p.getProperty("requires-arbor", "0.0").split("\\.");
+        check(Integer.parseInt(v[0]) > 0 || Integer.parseInt(v[1]) >= 7, "requires-arbor is at least 0.7.0: " + String.join(".", v));
     }
 
     static void names() {

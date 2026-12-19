@@ -4,6 +4,7 @@
 
 - `/nations disband` and `/nations unclaimall` ask first: the reply has a clickable [Confirm] (or the command to type) that runs the same command with `confirm`, valid for 30 seconds per player. `confirm` without a request does nothing; refusals (not the owner, no land) come first and ask nothing.
 - The question names the nation, its member count and (for land) its chunk count; a confirm only counts if all of them are still the same, so a change in between cancels it. Scripts or command blocks that ran these commands as a player now get the question and must send the same command with `confirm` as well.
+- Requires Arbor 0.7.0 (was 0.6.0): the clickable question uses rich text, which 0.6.0 does not have. An older Arbor now refuses the mod at start and says why.
 
 ## 0.1.1 (2026-12-16)
 
