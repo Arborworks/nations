@@ -11,9 +11,9 @@
 # Rounds (each with its own bots and nations, one server kill each):
 #  A. found, invite, join: kill the moment the join is acknowledged
 #  B. a burst without waiting (found, invite, join, promote, 3 claims, unclaim, transfer): kill after 0.2 s
-#  C. found, 2 claims, then disband and kill 0.05 s later: either the nation is whole, or gone (its claims may stay on
+#  C. found, 2 claims, then disband, confirm and kill 0.05 s later: either the nation is whole, or gone (its claims may stay on
 #     disk as orphans that the mod ignores and keeps; the server log must say so and nothing else is unreadable)
-#  D. unclaimall acknowledged, kill at once
+#  D. unclaimall confirmed and acknowledged, kill at once
 #  E. after the restarts: new nations can claim the chunks of the disbanded one, and a clean stop keeps everything.
 # After every restart the server log must show the mod loaded with its nations and no unreadable data except orphan claims.
 # Loopback only (127.0.0.1), offline mode, our own server PID only.
@@ -214,7 +214,8 @@ join_bots c3 NatE
 as NatE nations create Eland; wait_for "reply to NatE: Nation Eland founded" 20
 claim NatE 30 30; wait_for "reply to NatE: Claimed chunk 30, 30 for" 20
 claim NatE 31 30; wait_for "reply to NatE: Claimed chunk 31, 30 for" 20
-as NatE nations disband
+as NatE nations disband; wait_for "reply to NatE: Disband Eland" 20      # only asks; the confirm below disbands
+as NatE nations disband confirm
 sleep 0.05
 kill_hard
 restart c4.log
@@ -225,15 +226,18 @@ join_bots d4 NatF
 as NatF nations create Fland; wait_for "reply to NatF: Nation Fland founded" 20
 claim NatF 40 40; wait_for "reply to NatF: Claimed chunk 40, 40 for" 20
 claim NatF 41 40; wait_for "reply to NatF: Claimed chunk 41, 40 for" 20
-as NatF nations unclaimall; wait_for "reply to NatF: Unclaimed all 2 chunks of Fland" 20
+as NatF nations unclaimall; wait_for "reply to NatF: Release all 2 chunks of land of Fland" 20
+as NatF nations unclaimall confirm; wait_for "reply to NatF: Unclaimed all 2 chunks of Fland" 20
 kill_hard
 restart d5.log
 check_nations c4.log create:NatF:Fland claim:NatF:40:40 claim:NatF:41:40 unclaimall:NatF
 
 echo "== round E: after the restarts: the disbanded land is free, new land is saved, a clean stop keeps everything"
 join_bots e5 NatE NatG    # the server log of this round is d5.log (the last restart); e5 only tags the bots' logs
-as NatE nations disband                      # Eland may or may not have survived the cut: either reply is fine
+as NatE nations disband                      # Eland may or may not have survived the cut: the question or a refusal
 wait_for "reply to NatE: " 20
+as NatE nations disband confirm              # disbands a surviving Eland; refused again when it is already gone
+wait_for "reply to NatE: \(Eland was disbanded\|You are not in a nation\)" 20
 as NatG nations create Gland; wait_for "reply to NatG: Nation Gland founded" 20
 claim NatG 30 30; wait_for "reply to NatG: Claimed chunk 30, 30 for Gland" 20     # Eland's old chunk is free now
 claim NatG 50 50; wait_for "reply to NatG: Claimed chunk 50, 50 for Gland" 20

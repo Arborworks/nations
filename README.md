@@ -5,7 +5,7 @@ A port of the core of the Spigot plugin [Medieval Factions](https://github.com/D
 the plugin's documented behaviour; none of its code is used. Medieval Factions is GPL-licensed and credit for the
 design is its authors'. This is milestone M2 (nations, members, land and power); protection, relations and chat follow.
 
-**Needs Arbor 0.6.0 or later** (`CommandBuilder.literal`, `ModContext.data`, `DataStore.setAll`); the jar says `requires-arbor=0.6.0`.
+**Needs Arbor 0.7.0 or later** (`Text`, for the clickable **[Confirm]**); the jar says `requires-arbor=0.7.0`.
 
 ## Commands
 
